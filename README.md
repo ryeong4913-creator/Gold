@@ -13,3 +13,9 @@
 2. Settings → Pages → Branch: `main` / root 로 GitHub Pages를 켭니다.
 3. Actions 탭에서 "금 시세 업데이트"를 한 번 수동 실행(Run workflow)합니다.
 4. `https://<아이디>.github.io/<저장소>/` 를 폰에서 열고 홈 화면에 추가합니다.
+
+## 아이폰 위젯 (Scriptable)
+1. App Store에서 **Scriptable** 설치
+2. Scriptable → **+** → `widget/gold-widget.js` 내용을 붙여넣고 이름을 "금 시세"로 저장
+3. 홈 화면 길게 누르기 → **+** → Scriptable → 중간 크기 위젯 추가
+4. 위젯 길게 누르기 → 위젯 편집 → Script: "금 시세", Parameter: `보유g,원금,살때배율,팔때배율` (예: `48.75,13630000,114,95.8`)
