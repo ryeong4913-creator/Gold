@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 금 통장</title>
+<meta name="claude:search" content="현물 금 적립 관리 앱. 네이버 증권의 국내 금 시세를 1시간마다 받아 기준가로 쓰고, 한국금거래소식 살 때·팔 때 가격으로 매수 비용과 매도 수령액을 계산한다. 매수·매도 기록을 쌓아 보유량(g, 돈), 평균 단가, 평가 손익을 보여 준다. 금빛 띠 위에 골드바 더미 그림이 있는 가계부·계산기 형태.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#d9a922">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분한 개인 자산 장부. 숫자가 주인공, 꾸밈은 금빛 하나.
+   IDEA: 은행 통장 + 거래소 시세판. 맨 위는 통장 첫 장(잔고), 아래는 거래 내역.
+   PICTURE: 보유 돈 수만큼 쌓이는 골드바 더미(1개=1돈, 많으면 축척).
+   COLOUR/TYPE: 금 #d9a922 띠, 먹색 글자, 상승 빨강·하락 파랑(국내 관례). Black Han Sans 숫자 + IBM Plex Sans KR.
+   LAYOUT: 금빛 히어로(잔고+그림) → 시세판 → 계산기(입력|큰 결과) → 장부(입력, 표, 그래프) → 시세 설정. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#13110d);--ink:light-dark(#1c1910,#f3ecdc);--mut:light-dark(#6b6350,#a99f88);--line:light-dark(#e8e1cf,#2f2a20);--card:light-dark(#faf7ef,#1c1912);--gold:light-dark(#d9a922,#2a2112);--goldInk:light-dark(#1c1910,#f0cd6a);--g2:#d9a922;--up:#d7263d;--dn:#1f6fd1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,44px)}h2{font-size:32px;margin-bottom:18px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.big{font-family:"Black Han Sans",sans-serif;font-size:clamp(40px,7vw,72px);line-height:1}
+.hero{background:linear-gradient(160deg,light-dark(#ecc54a,#33281a),var(--gold) 55%,light-dark(#c89412,#1d170e));color:var(--goldInk)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:end}
+.hero .sub{font-size:17px;opacity:.85}.kv{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:18px}
+.kv div{display:flex;flex-direction:column}.kv span{font-size:13px;opacity:.8}.kv b{font-size:20px}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ticker{background:var(--card);border-bottom:1px solid var(--line);padding-block:16px}
+.tk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;align-items:center}
+.tk span{display:block;font-size:13px;color:var(--mut)}.tk b{font-size:19px}
+.note{font-size:13px;color:var(--mut)}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--g2);border-color:var(--g2);color:#1c1910;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--g2);outline-offset:2px}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:72px}.seg button.on{background:var(--ink);color:var(--bg);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.row>*{flex:1 1 140px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.res dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:16px 0 0}.res dd{margin:0;text-align:right}
+.res dt{color:var(--mut)}.res .tot{border-top:1px solid var(--line);padding-top:8px;font-weight:700;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{min-height:36px;padding:0 12px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:500}td.r,th.r{text-align:right}
+.up{color:var(--up)}.dn{color:var(--dn)}.tag{font-size:13px;padding:2px 8px;border-radius:99px;font-weight:700}
+.tag.buy{background:color-mix(in srgb,var(--up) 14%,transparent);color:var(--up)}.tag.sell{background:color-mix(in srgb,var(--dn) 14%,transparent);color:var(--dn)}
+.act button{min-height:36px;padding:0 10px;font-size:13px}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:14px}
+.chart{min-height:220px;margin-top:20px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}.chk input{width:22px;min-height:22px}
+details{margin-top:24px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9}
+#toast button{min-height:34px;background:transparent;color:var(--g2);border-color:var(--g2)}
+pre,.scroll{overflow-x:auto}
+@media(max-width:760px){.hgrid,.calc{grid-template-columns:minmax(0,1fr)}.fig{min-height:200px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar{animation:drop .5s ease-out backwards}@keyframes drop{from{transform:translateY(-30px);opacity:0}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band hero"><div class="in hgrid">
+  <div>
+    <h1>내 금 통장</h1>
+    <div class="sub" id="hSub">보유량</div>
+    <div class="big num" id="hDon">0돈</div>
+    <div class="sub num" id="hG">0 g</div>
+    <div class="kv">
+      <div><span>지금 팔면 받는 돈</span><b class="num" id="hVal">–</b></div>
+      <div><span>들어간 원금</span><b class="num" id="hCost">–</b></div>
+      <div><span>평가 손익</span><b class="num" id="hPL">–</b></div>
+    </div>
+  </div>
+  <div class="fig"><svg id="bars" viewBox="0 0 520 290" preserveAspectRatio="xMidYMax meet" role="img" aria-label="보유 골드바 그림"></svg></div>
+</div></header>
+
+<section class="ticker"><div class="in" style="padding-inline:max(5vw,16px)">
+  <div class="tk">
+    <div><span>국내 금 1g (KRX 기준가)</span><b class="num" id="tG">–</b> <small class="num" id="tGc"></small></div>
+    <div><span>살 때 1돈 (한국금거래소)</span><b class="num up" id="tB">–</b></div>
+    <div><span>팔 때 1돈 (한국금거래소)</span><b class="num dn" id="tS">–</b></div>
+    <div><span>국제 금 (COMEX)</span><b class="num" id="tX">–</b></div>
+    <div><span>원/달러 환율</span><b class="num" id="tF">–</b></div>
+    <div><button id="refresh">시세 새로고침</button></div>
+  </div>
+  <p class="note" id="tNote" style="margin:10px 0 0">시세를 불러오는 중…</p>
+  <div class="fig" id="sparkBox" style="min-height:90px;margin-top:8px" hidden><svg id="spark" role="img" aria-label="최근 국내 금 1g 시세 흐름"></svg></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>매수·매도 계산기</h2>
+  <div class="calc">
+    <div>
+      <div class="row" style="margin-bottom:14px">
+        <div><label>거래</label><div class="seg" id="cMode"><button data-v="buy" class="on">살 때</button><button data-v="sell">팔 때</button></div></div>
+        <div><label>단위</label><div class="seg" id="cUnit"><button data-v="don" class="on">돈</button><button data-v="g">g</button></div></div>
+      </div>
+      <label for="cQty">수량</label>
+      <input id="cQty" type="number" inputmode="decimal" min="0" step="0.01" value="1">
+      <div class="chips" id="cChips"></div>
+      <div style="margin-top:14px"><label for="cFee">공임·제작비 등 추가 비용 (원, 선택)</label>
+      <input id="cFee" type="number" inputmode="numeric" min="0" step="1000" value="0"></div>
+      <p class="note">1돈 = 3.75g · 1온스 = 31.1035g. 살 때는 부가세 10%가 붙고, 팔 때는 붙지 않아요.</p>
+    </div>
+    <div class="res" aria-live="polite">
+      <div class="note" id="rLbl">1돈 살 때 내는 돈</div>
+      <div class="big num" id="rTot">–</div>
+      <dl id="rDl"></dl>
+      <div class="row" style="margin-top:16px"><button class="pri" id="toLedger">이 금액으로 장부에 적기</button></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--card);border-block:1px solid var(--line)"><div class="in">
+  <h2>적립 장부</h2>
+  <form id="f" class="row" autocomplete="off">
+    <div><label for="fD">날짜</label><input id="fD" type="date" required></div>
+    <div><label for="fT">구분</label><select id="fT"><option value="buy">매수</option><option value="sell">매도</option></select></div>
+    <div><label for="fQ">수량</label><input id="fQ" type="number" inputmode="decimal" min="0" step="0.01" required placeholder="예: 1"></div>
+    <div style="flex:0 1 100px"><label for="fU">단위</label><select id="fU"><option value="don">돈</option><option value="g">g</option></select></div>
+    <div><label for="fA">총 금액 (수수료 포함, 원)</label><input id="fA" type="number" inputmode="numeric" min="0" step="1" required placeholder="실제 낸·받은 돈"></div>
+    <div><label for="fM">메모</label><input id="fM" type="text" maxlength="60" placeholder="예: 한국금거래소 골드바"></div>
+    <div style="flex:0 1 auto"><button class="pri" type="submit" id="fBtn">추가</button> <button type="button" id="fCancel" hidden>취소</button></div>
+  </form>
+  <p class="note" id="store">저장 위치: 이 기기 브라우저</p>
+  <div id="list"></div>
+  <div class="chart fig" id="chartBox" hidden><svg id="chart" role="img" aria-label="보유량 변화 그래프"></svg></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>시세 설정</h2>
+  <p class="note" style="margin-top:-8px">기준가는 네이버 증권의 <b>국내 금(KRX 금현물) 1g 가격</b>이에요. 1시간마다 새로 받아와요. 한국금거래소 가격은 기준가에 아래 배율을 곱해 계산합니다. 배율을 맞추려면 <a href="https://www.koreagoldx.co.kr/" style="color:inherit">한국금거래소</a>에서 오늘의 ‘살 때 / 팔 때’ 1돈 가격을 보고 아래에 넣은 뒤 ‘보정’을 누르세요. 이후로는 시세가 움직이는 대로 자동으로 따라가요.</p>
+  <div class="set">
+    <div><label for="kB">오늘 한국금거래소 살 때 1돈 (원)</label><input id="kB" type="number" inputmode="numeric" placeholder="예: 690000"></div>
+    <div><label for="kS">오늘 한국금거래소 팔 때 1돈 (원)</label><input id="kS" type="number" inputmode="numeric" placeholder="예: 580000"></div>
+    <div style="align-self:end"><button class="pri" id="calBtn" style="width:100%">이 가격으로 보정</button></div>
+    <div><label for="rB">살 때 배율 (기준가 대비 %, 부가세 포함)</label><input id="rB" type="number" step="0.1"></div>
+    <div><label for="rS">팔 때 배율 (기준가 대비 %)</label><input id="rS" type="number" step="0.1"></div>
+  </div>
+  <p class="note" id="calInfo"></p>
+  <details><summary>백업 · 다른 기기로 옮기기</summary>
+    <p class="note">아래 내용을 복사해 두었다가, 다른 기기에서 붙여넣고 ‘불러오기’를 누르세요.</p>
+    <textarea id="bk" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:8px"><button id="bkCopy">복사</button><button id="bkLoad">붙여넣은 내용 불러오기</button></div>
+  </details>
+</div></section>
+<div id="toast"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
+
+<script>
+{
+const DON=3.75,OZ=31.1034768,LS='goldbook.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>isFinite(n)?Math.round(n).toLocaleString('ko-KR')+'원':'–';
+const fx=(n,d=2)=>isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d}):'–';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const toG=(q,u)=>u==='don'?q*DON:q;
+
+let S={entries:[],set:{rb:113.3,rs:95,cal:null},live:{}};
+try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){S.entries=o.entries||[];Object.assign(S.set,o.set||{});S.live=o.live&&o.live.v===2?o.live:{}}}catch(e){}
+let db=null,col=null;
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+
+/* ---- price model ---- */
+function px(){
+  const L=S.live,g=L.g||(L.oz&&L.fx?L.oz*L.fx/OZ:NaN);
+  return {x:L.oz,f:L.fx,g,b:g*DON*(+S.set.rb||0)/100,s:g*DON*(+S.set.rs||0)/100};
+}
+function apply(d,src){ /* d: prices.json 형식 */
+  if(!d||!d.krx||!(+d.krx.g>0))return false;
+  const at=Date.parse(d.at)||0;if(S.live.at&&S.live.at>at&&S.live.g)return false;
+  S.live={v:2,g:+d.krx.g,chg:+d.krx.chg||0,pct:+d.krx.pct||0,t:String(d.krx.t||''),st:String(d.krx.status||''),
+    oz:+(d.comex&&d.comex.oz)||null,fx:+(d.usdkrw&&d.usdkrw.v)||null,at,src,
+    hist:Array.isArray(d.history)?d.history.slice(-120).map(h=>({at:Date.parse(h.at)||0,g:+h.g||0})).filter(h=>h.g>0):[]};
+  saveLocal();return true;
+}
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
+
+/* ---- ledger math (moving average cost) ---- */
+function book(){
+  const es=[...S.entries].sort((a,b)=>a.d.localeCompare(b.d)||a.ts-b.ts);
+  let g=0,cost=0,real=0;const hist=[];
+  for(const e of es){
+    if(e.t==='buy'){g+=e.g;cost+=e.amt}
+    else{const r=g>0?Math.min(1,e.g/g):0;const c=cost*r;real+=e.amt-c;cost-=c;g=Math.max(0,g-e.g)}
+    hist.push({d:e.d,g,cost});
+  }
+  return {g,cost,real,hist,es};
+}
+
+/* ---- render ---- */
+function render(){
+  const p=px(),bk=book();
+  const val=bk.g/DON*p.s,pl=val-bk.cost,pr=bk.cost?pl/bk.cost*100:0;
+  $('hDon').textContent=fx(bk.g/DON)+'돈';
+  $('hG').textContent=fx(bk.g)+' g';
+  $('hVal').textContent=bk.g?won(val):'–';
+  $('hCost').textContent=bk.g?won(bk.cost):'–';
+  const h=$('hPL');h.className='num '+(pl>0?'up':pl<0?'dn':'');h.textContent=bk.g&&isFinite(pl)?(pl>=0?'+':'')+won(pl)+' ('+(pr>=0?'+':'')+fx(pr,1)+'%)':'–';
+  const L=S.live;
+  $('tX').textContent=p.x?'$'+fx(p.x)+' /oz':'–';
+  $('tF').textContent=p.f?fx(p.f)+'원':'–';
+  $('tG').textContent=won(p.g);
+  const c=$('tGc');c.textContent=L.g&&L.chg?(L.chg>0?'▲':'▼')+fx(Math.abs(L.chg),0)+' ('+fx(L.pct,2)+'%)':'';c.className='num '+(L.chg>0?'up':L.chg<0?'dn':'');
+  $('tB').textContent=won(p.b);$('tS').textContent=won(p.s);
+  $('tNote').textContent=L.at?('기준가: '+(L.src||'네이버 증권')+' · '+ago(L.at)+' 업데이트 ('+new Date(L.at).toLocaleString('ko-KR')+')'
+      +(L.st==='CLOSE'?' · KRX 장 마감 가격 (평일 09:00–15:30에 움직여요)':'')+(Date.now()-L.at>3*3600e3?' · 업데이트가 3시간 넘게 없었어요':''))
+    :'아직 받아온 시세가 없어요. 잠시 후 다시 보거나 ‘시세 새로고침’을 눌러 주세요.';
+  const cal=S.set.cal;$('calInfo').textContent='현재 배율: 살 때 기준가×'+fx(+S.set.rb,1)+'%, 팔 때 ×'+fx(+S.set.rs,1)+'%'+(cal?' · 마지막 보정 '+cal.d+' (살 때 '+won(cal.b)+', 팔 때 '+won(cal.s)+')':' · 아직 보정 안 함, 추정 배율 사용 중');
+  spark();
+  drawBars(bk.g/DON);calc();list(bk);chart(bk);
+  $('bk').value=JSON.stringify({entries:S.entries,set:S.set});
+}
+function spark(){
+  const h=(S.live.hist||[]),box=$('sparkBox'),sv=$('spark');box.hidden=h.length<3;if(box.hidden)return;
+  const draw=()=>{const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const v=h.map(x=>x.g),mn=Math.min(...v),mx=Math.max(...v),rg=mx-mn||1;
+    const X=i=>8+i*(W-16)/(h.length-1),Y=g=>H-14-(g-mn)/rg*(H-34);
+    sv.innerHTML=`<polyline points="${h.map((x,i)=>X(i)+','+Y(x.g)).join(' ')}" fill="none" stroke="#b8860b" stroke-width="2"/>`+
+    `<text x="8" y="12" font-size="12" fill="currentColor" opacity=".7">최근 ${h.length}회 기준가 · 최고 ${won(mx)} · 최저 ${won(mn)}</text>`};
+  draw();spark.ro=spark.ro||new ResizeObserver(()=>spark.d&&spark.d());spark.d=draw;spark.ro.observe(sv);
+}
+function drawBars(don){
+  const svg=$('bars');let n=Math.round(don),unit=1;
+  if(n>15){unit=Math.ceil(don/15);n=Math.round(don/unit)}
+  const rows=[4,3,3,2,2,1];let out=`<defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d262"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+  <g id="gb"><polygon points="8,16 112,16 120,44 0,44" fill="url(#gf)" stroke="#8a640a" stroke-width="1.2"/><polygon points="20,0 100,0 112,16 8,16" fill="#fbe7a1" stroke="#8a640a" stroke-width="1.2"/><text x="60" y="11" font-size="8" text-anchor="middle" fill="#8a640a" font-family="sans-serif">999.9</text></g></defs>
+  <ellipse cx="260" cy="282" rx="240" ry="8" fill="#000" opacity=".12"/>`;
+  if(!n){out+=`<use href="#gb" x="200" y="236" opacity=".25"/><text x="260" y="220" text-anchor="middle" font-size="16" fill="currentColor" opacity=".7">첫 금을 장부에 적어 보세요</text>`}
+  let k=0;
+  for(let r=0;r<rows.length&&k<n;r++){
+    const c=Math.min(rows[r],n-k),w=c*124,x0=260-w/2;
+    for(let i=0;i<c;i++,k++)out+=`<use class="bar" style="animation-delay:${k*40}ms" href="#gb" x="${x0+i*124+2}" y="${236-r*40}"/>`;
+  }
+  if(n)out+=`<text x="512" y="20" text-anchor="end" font-size="14" fill="currentColor" opacity=".75">골드바 1개 = ${unit}돈</text>`;
+  svg.innerHTML=out;
+}
+let cMode='buy',cUnit='don';
+function calc(){
+  const p=px(),q=+$('cQty').value||0,g=toG(q,cUnit),fee=+$('cFee').value||0,dn=g/DON;
+  const qs=cUnit==='don'?fx(q)+'돈':fx(q)+'g';
+  let tot,dl;
+  if(cMode==='buy'){
+    const t=p.b*dn,base=t/1.1;tot=t+fee;
+    dl=[['금값 (부가세 전)',won(base)],['부가세 10%',won(t-base)],['공임·추가 비용',won(fee)],['합계',won(tot),1],['바로 되팔면 받는 돈',won(p.s*dn)],['사고팔 때 차이',won(tot-p.s*dn)]];
+  }else{
+    tot=p.s*dn-fee;
+    dl=[['팔 때 시세 × 수량',won(p.s*dn)],['수수료·감정비 등',won(-fee)],['받는 돈',won(tot),1],['같은 양 다시 살 때',won(p.b*dn)]];
+  }
+  $('rLbl').textContent=qs+' ('+fx(g)+'g) '+(cMode==='buy'?'살 때 내는 돈':'팔 때 받는 돈');
+  $('rTot').textContent=won(tot);
+  $('rDl').innerHTML=dl.map(([a,b,t])=>`<dt class="${t?'tot':''}">${a}</dt><dd class="num ${t?'tot':''}">${b}</dd>`).join('');
+  calc.last={tot,q,u:cUnit,t:cMode};
+}
+function list(bk){
+  if(!bk.es.length){$('list').innerHTML=`<div class="empty">아직 기록이 없어요. 위 칸에 첫 매수를 적거나, 계산기에서 ‘장부에 적기’를 눌러 보세요.</div>`;return}
+  const rows=[...bk.es].reverse().map(e=>`<tr><td class="num">${esc(e.d)}</td><td><span class="tag ${e.t==='buy'?'buy':'sell'}">${e.t==='buy'?'매수':'매도'}</span></td>
+  <td class="r num">${fx(e.g/DON)}돈 · ${fx(e.g)}g</td><td class="r num">${won(e.amt)}</td><td class="r num">${won(e.amt/(e.g/DON))}</td><td>${esc(e.memo||'')}</td>
+  <td class="act"><button data-ed="${esc(e.id)}">수정</button> <button data-del="${esc(e.id)}">삭제</button></td></tr>`).join('');
+  const avg=bk.g?bk.cost/(bk.g/DON):NaN;
+  $('list').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>날짜</th><th>구분</th><th class="r">수량</th><th class="r">총 금액</th><th class="r">1돈당</th><th>메모</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="note">평균 매입 단가 <b class="num">${won(avg)}</b> /돈 · 실현 손익 <b class="num ${bk.real>=0?'up':'dn'}">${won(bk.real)}</b> (매도 시 이동평균 원가 기준)</p>`;
+}
+function chart(bk){
+  const box=$('chartBox'),s=$('chart');box.hidden=bk.hist.length<2;if(box.hidden)return;
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const pad={l:W<520?8:56,r:16,t:20,b:28};
+    const h=bk.hist,mx=Math.max(...h.map(v=>v.g))||1,X=i=>pad.l+i*(W-pad.l-pad.r)/h.length,Y=v=>H-pad.b-v/mx*(H-pad.t-pad.b);
+    let d=`M${X(0)},${Y(0)}`;h.forEach((v,i)=>{if(i)d+=`H${X(i)}`;d+=`V${Y(v.g)}`});d+=`H${W-pad.r}`;
+    let o=`<path d="${d}V${H-pad.b}H${X(0)}Z" fill="#d9a922" opacity=".25"/><path d="${d}" fill="none" stroke="#b8860b" stroke-width="2.5"/>`+h.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v.g)}" r="4" fill="#b8860b"/>`).join('');
+    o+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${H-pad.b}" y2="${H-pad.b}" stroke="currentColor" opacity=".2"/>`;
+    if(W>=520)o+=`<text x="${pad.l-8}" y="${Y(mx)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${fx(mx/DON,1)}돈</text>`;
+    o+=`<text x="${pad.l}" y="${H-8}" font-size="12" fill="currentColor" opacity=".7">${esc(h[0].d)}</text><text x="${W-pad.r}" y="${H-8}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">오늘</text>`;
+    o+=`<text x="${pad.l+4}" y="14" font-size="13" fill="currentColor" opacity=".8">보유량 변화</text>`;
+    s.innerHTML=o};
+  draw();chart.ro=chart.ro||new ResizeObserver(()=>chart.redraw&&chart.redraw());chart.redraw=draw;chart.ro.observe(s);
+}
+
+/* ---- persistence ---- */
+async function putEntry(e){saveLocal();if(col)try{await col.doc('e_'+e.id).set(e)}catch(x){toast('계정 저장 실패: 이 기기에만 저장됨')}}
+async function delEntry(id){saveLocal();if(col)try{await col.doc('e_'+id).delete()}catch(x){}}
+let setT;function putSet(){saveLocal();clearTimeout(setT);setT=setTimeout(()=>{if(col)col.doc('settings').set({...S.set}).catch(()=>{})},600)}
+
+/* ---- live prices ---- */
+async function getJSON(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}}
+async function loadLive(){
+  /* 1) 같은 사이트의 prices.json (GitHub Pages 배포 시, 1시간마다 갱신) */
+  try{if(location.protocol.startsWith('http')&&apply(await getJSON('prices.json?'+Date.now()),'네이버 증권 (KRX 금현물)'))return render()}catch(e){}
+  /* 2) 브라우저에서 직접: 국제시세+환율 환산 (Claude 밖에서만 됨) */
+  if(!S.live.at||Date.now()-S.live.at>3600e3)try{
+    const [g,f]=await Promise.all([getJSON('https://api.gold-api.com/price/XAU'),getJSON('https://open.er-api.com/v6/latest/USD')]);
+    const x=+g.price,k=+(f.rates&&f.rates.KRW);
+    if(x&&k){S.live={v:2,g:x*k/OZ,chg:0,pct:0,oz:x,fx:k,at:Date.now(),src:'국제시세×환율 환산',hist:S.live.hist||[]};saveLocal()}
+  }catch(e){}
+  render();
+}
+setInterval(loadLive,10*60e3);
+
+/* ---- toast/undo ---- */
+let undo=null,tt;function toast(m,u){$('tMsg').textContent=m;$('tUndo').hidden=!u;undo=u;$('toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>{$('toast').style.display='none';undo=null},5000)}
+$('tUndo').onclick=()=>{undo&&undo();$('toast').style.display='none'};
+
+/* ---- events ---- */
+const segs=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(id).children)x.classList.toggle('on',x===b);fn(b.dataset.v)});
+segs('cMode',v=>{cMode=v;calc()});
+segs('cUnit',v=>{const q=+$('cQty').value||0;$('cQty').value=+(v==='g'?q*DON:q/DON).toFixed(3);cUnit=v;chips();calc()});
+function chips(){const c=cUnit==='don'?[1,2,5,10,20]:[1,3.75,10,37.5,100];$('cChips').innerHTML=c.map(v=>`<button type="button" data-q="${v}">${v}${cUnit==='don'?'돈':'g'}</button>`).join('')}
+$('cChips').onclick=e=>{const b=e.target.closest('button');if(b){$('cQty').value=b.dataset.q;calc()}};
+$('cQty').oninput=$('cFee').oninput=calc;
+$('toLedger').onclick=()=>{const l=calc.last;if(!l||!isFinite(l.tot))return toast('먼저 시세를 입력해 주세요');
+  $('fT').value=l.t;$('fQ').value=l.q;$('fU').value=l.u;$('fA').value=Math.round(l.tot);$('fD').value=today();$('fM').focus();$('f').scrollIntoView({behavior:'smooth',block:'center'})};
+let editing=null;
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const q=+$('fQ').value,a=+$('fA').value;if(!(q>0)||!(a>=0))return;
+  const ent={id:editing||Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:$('fD').value||today(),t:$('fT').value,g:toG(q,$('fU').value),amt:a,memo:$('fM').value.trim(),ts:Date.now()};
+  if(editing){const o=S.entries.find(x=>x.id===editing);ent.ts=o?o.ts:ent.ts;S.entries=S.entries.map(x=>x.id===editing?ent:x)}else S.entries.push(ent);
+  putEntry(ent);resetForm();render();toast(editing?'수정했어요':'장부에 적었어요')});
+function resetForm(){editing=null;$('f').reset();$('fD').value=today();$('fBtn').textContent='추가';$('fCancel').hidden=true}
+$('fCancel').onclick=resetForm;
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){const id=b.dataset.del,o=S.entries.find(x=>x.id===id);S.entries=S.entries.filter(x=>x.id!==id);delEntry(id);render();
+    toast('기록을 지웠어요',()=>{S.entries.push(o);putEntry(o);render()})}
+  if(b.dataset.ed){const o=S.entries.find(x=>x.id===b.dataset.ed);if(!o)return;editing=o.id;$('fD').value=o.d;$('fT').value=o.t;$('fU').value='g';$('fQ').value=+o.g.toFixed(3);$('fA').value=o.amt;$('fM').value=o.memo||'';$('fBtn').textContent='수정 저장';$('fCancel').hidden=false;$('f').scrollIntoView({behavior:'smooth',block:'center'})}};
+const sMap={rB:'rb',rS:'rs'};
+function fillSet(){for(const k in sMap)$(k).value=S.set[sMap[k]]??''}
+for(const k in sMap)$(k).addEventListener('input',()=>{S.set[sMap[k]]=$(k).value;putSet();render()});
+$('calBtn').onclick=()=>{const g=px().g,b=+$('kB').value,sl=+$('kS').value;
+  if(!(g>0))return toast('기준가를 아직 못 받아왔어요');if(!(b>0)&&!(sl>0))return toast('살 때나 팔 때 가격을 넣어 주세요');
+  if(b>0)S.set.rb=+(b/(g*DON)*100).toFixed(5);if(sl>0)S.set.rs=+(sl/(g*DON)*100).toFixed(5);
+  S.set.cal={d:today(),b:b||null,s:sl||null,g};fillSet();putSet();render();toast('보정했어요. 이제 시세를 따라 자동 계산돼요')};
+$('refresh').onclick=loadLive;
+$('bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('bk').value);toast('복사했어요')}catch(e){$('bk').select();toast('직접 선택해서 복사해 주세요')}};
+$('bkLoad').onclick=()=>{try{const o=JSON.parse($('bk').value);if(!Array.isArray(o.entries))throw 0;
+  const ok=o.entries.filter(x=>x&&x.id&&x.d&&(x.t==='buy'||x.t==='sell')&&+x.g>0).map(x=>({id:String(x.id),d:String(x.d),t:x.t,g:+x.g,amt:+x.amt||0,memo:String(x.memo||''),ts:+x.ts||Date.now()}));
+  const have=new Set(S.entries.map(x=>x.id));const add=ok.filter(x=>!have.has(x.id));S.entries.push(...add);add.forEach(putEntry);
+  if(o.set){Object.assign(S.set,o.set);fillSet();putSet()}render();toast(add.length+'건을 불러왔어요')}catch(e){toast('내용을 읽을 수 없어요')}};
+
+/* ---- start ---- */
+$('fD').value=today();chips();fillSet();render();loadLive();
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  db=await claude.use('db');const u=await claude.use('user');if(!db||!u)return;
+  db.doc('prices/latest').onSnapshot(sn=>{if(sn.exists&&apply(sn.data(),'네이버 증권 (KRX 금현물)'))render()},()=>{});
+  const id=await u.id();let first=0;col=db.collection('data/users/'+id);
+  col.onSnapshot(snap=>{if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+    const es=[];let st=null;for(const d of snap.docs){const v=d.data();if(d.id==='settings')st=v;else if(v&&v.id)es.push({...v})}
+    if(!first){first=1;const have=new Set(es.map(x=>x.id));const up=S.entries.filter(x=>!have.has(x.id));es.push(...up);up.forEach(x=>col.doc('e_'+x.id).set(x).catch(()=>{}))}
+    S.entries=es;if(st){Object.assign(S.set,st);fillSet()}saveLocal();
+    $('store').textContent='저장 위치: Claude 계정 (어느 기기에서 열어도 같은 장부)';render()},()=>{});
+}catch(e){}})();
+}
+</script>
+</body>
+</html>
