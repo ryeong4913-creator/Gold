@@ -2,7 +2,7 @@
 // 위젯 설정의 Parameter 칸에 "보유g,원금,살때배율,팔때배율" 을 쉼표로 넣으세요.
 //   예) 48.75,13630000,114,95.8
 //   배율은 앱의 '시세 설정 > 현재 배율' 숫자를 그대로 쓰면 됩니다. 비우면 114 / 95.8.
-const URL = 'https://raw.githubusercontent.com/ryeong4913-creator/gold/main/prices.json';
+const URL = 'https://raw.githubusercontent.com/ryeong4913-creator/Gold/main/prices.json';
 const DON = 3.75;
 
 const [holdG, cost, rb, rs] = ((args.widgetParameter || '0,0,114,95.8') + ',,,')
@@ -20,7 +20,7 @@ const g = new LinearGradient();
 g.colors = [new Color('#f0cd5a'), new Color('#c89412')]; g.locations = [0, 1];
 w.backgroundGradient = g;
 w.setPadding(14, 16, 14, 16);
-w.url = 'https://ryeong4913-creator.github.io/gold/';
+w.url = 'https://ryeong4913-creator.github.io/Gold/';
 
 const txt = (s, size, opts = {}) => {
   const t = w.addText(s);
