@@ -29,7 +29,9 @@
 2. `desktop/rainmeter/GoldWidget.rmskin` 다운로드 → 더블클릭 → Install
    - 안 되면 `GoldWidget.zip` 을 받아 압축을 풀고 `GoldWidget` 폴더를 `문서\Rainmeter\Skins\` 에 넣은 뒤,
      작업 표시줄 Rainmeter 아이콘 우클릭 → Refresh all → Skins → GoldWidget → GoldWidget.ini → Load
-3. 위젯 우클릭 → Edit skin → `[Variables]`의 `HoldG`(보유 g), `Cost`(원금), `RB`/`RS`(배율), `Days`(그래프 기간) 수정 → 저장 → 위젯 우클릭 → Refresh skin
+3. 위젯 우클릭 → Custom skin actions → "설정 바꾸기" → `Settings.inc`의 `HoldG`(보유 g), `Cost`(원금), `RB`/`RS`(배율), `Days`(그래프 기간), `BgAlpha`(배경 진하기 0~255), `Scale`(글자 크기 배율) 수정 → 저장 → 위젯 우클릭 → Refresh skin
+   - 새 버전을 다시 설치해도 `Settings.inc` 값은 유지됩니다.
+   - 흐릿하면: 위젯 우클릭 → Settings → Transparency → 0%, On hover → Do nothing
 4. 위젯을 클릭하면 앱이 열리고, 우클릭 → "지금 시세 새로고침"으로 바로 갱신
 
 ### B. Claude 데스크톱 앱

@@ -11,7 +11,10 @@ local function comma(n)
   return (neg and '-' or '') .. out
 end
 
-local function num(v) return tonumber(SKIN:GetVariable(v)) or 0 end
+local function num(v)
+  local x = SKIN:GetVariable(v) or ''
+  return tonumber(x) or tonumber(SKIN:ParseFormula(x)) or 0
+end
 local function setv(k, v) SKIN:Bang('!SetVariable', k, tostring(v)) end
 
 function Initialize() end
@@ -56,7 +59,7 @@ function Parse()
     local function Y(v) return 2 + (hi - v) / (hi - lo) * (H - 4) end
     local line = string.format('%.1f,%.1f', X(1), Y(seg[1].g))
     for i = 2, #seg do line = line .. string.format(' | LineTo %.1f,%.1f', X(i), Y(seg[i].g)) end
-    local area = string.format('%.1f,%d | LineTo ', X(1), H) .. line .. string.format(' | LineTo %.1f,%d | ClosePath 1', X(#seg), H)
+    local area = string.format('%.1f,%.1f | LineTo ', X(1), H) .. line .. string.format(' | LineTo %.1f,%.1f | ClosePath 1', X(#seg), H)
     local tch = seg[#seg].g - seg[1].g
     local tpc = tch / seg[1].g * 100
     setv('LinePath', line); setv('AreaPath', area)
