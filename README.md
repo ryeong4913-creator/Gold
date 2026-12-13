@@ -21,3 +21,17 @@
 4. 위젯 길게 누르기 → 위젯 편집 → Script: "금 시세", Parameter: `보유g,원금,살때배율,팔때배율,그래프기간` (예: `48.75,13630000,114,95.8,21`)
    - 그래프기간(거래일 수): 5=1주, 21=1개월(기본), 63=3개월, 250=1년
    - 작은/중간/큰 위젯 모두 지원 (중간: 시세+트렌드 그래프+보유, 큰: 그래프 크게)
+
+## Windows 바탕화면 위젯
+
+### A. Rainmeter (Claude 없이 동작)
+1. https://www.rainmeter.net 에서 Rainmeter 설치
+2. `desktop/rainmeter/GoldWidget.rmskin` 다운로드 → 더블클릭 → Install
+   - 안 되면 `GoldWidget.zip` 을 받아 압축을 풀고 `GoldWidget` 폴더를 `문서\Rainmeter\Skins\` 에 넣은 뒤,
+     작업 표시줄 Rainmeter 아이콘 우클릭 → Refresh all → Skins → GoldWidget → GoldWidget.ini → Load
+3. 위젯 우클릭 → Edit skin → `[Variables]`의 `HoldG`(보유 g), `Cost`(원금), `RB`/`RS`(배율), `Days`(그래프 기간) 수정 → 저장 → 위젯 우클릭 → Refresh skin
+4. 위젯을 클릭하면 앱이 열리고, 우클릭 → "지금 시세 새로고침"으로 바로 갱신
+
+### B. Claude 데스크톱 앱
+Claude 데스크톱 앱에서 '내 금 통장' 아티팩트를 열고 "PC 앱으로 설치" → 앱 안의 "위젯 모드로 띄우기"(항상 위 작은 창),
+"작업 표시줄에 시세 표시"(트레이), "1시간마다 최신 시세 받기"(GitHub 시세 사용, 컴퓨터 접근 권한 필요).

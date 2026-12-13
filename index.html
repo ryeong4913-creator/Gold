@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#d9a922">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay", "menu-bar", "full-access"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -61,6 +62,14 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;paddin
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9}
 #toast button{min-height:34px;background:transparent;color:var(--g2);border-color:var(--g2)}
 pre,.scroll{overflow-x:auto}
+#mini{display:none}#dkBar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#dkBar[hidden]{display:none}
+body.mini #mini{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--g2);color:#1c1910;app-region:drag;-webkit-app-region:drag;user-select:none}
+body.mini #mini b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:17px}body.mini #mini span{flex:1;text-align:right;font-size:13px;font-weight:700}
+body.mini #mini button{app-region:no-drag;-webkit-app-region:no-drag;min-height:30px;padding:0 10px;font-size:13px;background:rgba(255,255,255,.55);border-color:transparent;color:#1c1910}
+body.mini .hero,body.mini section.band,body.mini #dkBar,body.mini #refresh,body.mini #tNote,body.mini #trInfo{display:none}
+body.mini .ticker{border:0;padding:8px 0}body.mini .ticker>.in{padding-inline:12px!important}
+body.mini .tk{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}body.mini .tk>div:nth-child(n+4){display:none}body.mini .tk b{font-size:16px}body.mini .tk span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.mini .tk small{font-size:11px}body.mini .trh{flex-wrap:nowrap;align-items:center}body.mini .trh>div:first-child{flex:1;min-width:0;overflow:hidden;white-space:nowrap}body.mini .trh .note{display:none}body.mini .trh br{display:none}body.mini{overflow:hidden}
+body.mini .trend{margin-top:6px;padding-top:6px}body.mini .trh b{font-size:15px}body.mini .seg.sm button{flex:none;min-width:0;padding:0 9px;white-space:nowrap;min-height:30px;font-size:12px}body.mini #trBox{min-height:130px}
 .trend{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .trh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px}.trh b{font-size:19px}
 .seg.sm button{min-width:54px;min-height:38px;font-size:14px}
@@ -70,6 +79,7 @@ pre,.scroll{overflow-x:auto}
 @media(prefers-reduced-motion:no-preference){.bar{animation:drop .5s ease-out backwards}@keyframes drop{from{transform:translateY(-30px);opacity:0}}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
+<div id="mini"><b>금 시세</b><span class="num" id="mVal"></span><button id="mFull" type="button">크게 보기</button></div>
 <header class="band hero"><div class="in hgrid">
   <div>
     <h1>내 금 통장</h1>
@@ -95,6 +105,7 @@ pre,.scroll{overflow-x:auto}
     <div><button id="refresh">시세 새로고침</button></div>
   </div>
   <p class="note" id="tNote" style="margin:10px 0 0">시세를 불러오는 중…</p>
+  <div id="dkBar" hidden></div>
   <div class="trend" id="trWrap" hidden>
     <div class="trh"><div><span class="note">국내 금 1g 시세 흐름</span><br><b class="num" id="trChg"></b></div>
       <div class="seg sm" id="trR"><button data-v="5">1주</button><button data-v="21" class="on">1개월</button><button data-v="63">3개월</button><button data-v="250">1년</button></div></div>
@@ -177,6 +188,7 @@ try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){S.entries=o.entri
 let db=null,col=null;
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
 
+let dk=null,trayOn=false,trayKey='';
 /* ---- price model ---- */
 function px(){
   const L=S.live,g=L.g||(L.oz&&L.fx?L.oz*L.fx/OZ:NaN);
@@ -225,6 +237,7 @@ function render(){
     :'아직 받아온 시세가 없어요. 잠시 후 다시 보거나 ‘시세 새로고침’을 눌러 주세요.';
   const cal=S.set.cal;$('calInfo').textContent='현재 배율: 살 때 기준가×'+fx(+S.set.rb,1)+'%, 팔 때 ×'+fx(+S.set.rs,1)+'%'+(cal?' · 마지막 보정 '+cal.d+' (살 때 '+won(cal.b)+', 팔 때 '+won(cal.s)+')':' · 아직 보정 안 함, 추정 배율 사용 중');
   trend();
+  dkTick(p,bk,val,pl,pr);
   drawBars(bk.g/DON);calc();list(bk);chart(bk);
   $('bk').value=JSON.stringify({entries:S.entries,set:S.set});
 }
@@ -374,6 +387,72 @@ $('bkLoad').onclick=()=>{try{const o=JSON.parse($('bk').value);if(!Array.isArray
   const ok=o.entries.filter(x=>x&&x.id&&x.d&&(x.t==='buy'||x.t==='sell')&&+x.g>0).map(x=>({id:String(x.id),d:String(x.d),t:x.t,g:+x.g,amt:+x.amt||0,memo:String(x.memo||''),ts:+x.ts||Date.now()}));
   const have=new Set(S.entries.map(x=>x.id));const add=ok.filter(x=>!have.has(x.id));S.entries.push(...add);add.forEach(putEntry);
   if(o.set){Object.assign(S.set,o.set);fillSet();putSet()}render();toast(add.length+'건을 불러왔어요')}catch(e){toast('내용을 읽을 수 없어요')}};
+
+/* ---- desktop app (Claude 데스크톱 앱으로 설치했을 때) ---- */
+const MINI={frame:false,alwaysOnTop:true,dragHeight:0,resizable:true,width:360,height:330,minWidth:300,minHeight:260};
+const FULL={width:1100,height:820};
+const PRICE_URL='https://raw.githubusercontent.com/ryeong4913-creator/Gold/main/prices.json';
+let mode='full';try{mode=localStorage.getItem('goldbook.mode')||'full'}catch(e){}
+function dkTick(p,bk,val,pl,pr){
+  $('mVal').textContent=bk.g?'평가 '+won(val)+(bk.cost?' ('+(pl>=0?'+':'')+fx(pr,1)+'%)':''):(p.g?'1g '+won(p.g):'');
+  if(!trayOn||!dk||!p.g)return;
+  const L=S.live,arrow=L.chg>0?'▲':L.chg<0?'▼':'',tip='금 1g '+won(p.g)+' '+arrow+fx(Math.abs(L.pct||0),2)+'%';
+  const key=tip+won(p.b)+won(p.s)+mode+(bk.g?won(val):'');if(key===trayKey)return;trayKey=key;
+  const menu=[{label:tip,enabled:false},{label:'살 때 1돈 '+won(p.b),enabled:false},{label:'팔 때 1돈 '+won(p.s),enabled:false}];
+  if(bk.g)menu.push({label:'내 금 '+fx(bk.g/DON)+'돈 · 평가 '+won(val),enabled:false});
+  menu.push({type:'separator'},{label:mode==='mini'?'크게 보기':'위젯 모드(항상 위)',click:()=>setMode(mode==='mini'?'full':'mini')},{label:'창 보이기',click:()=>dk.window.show()});
+  dk.tray.set({icon:drawIcon(64,true),iconIsTemplate:false,title:'1g '+won(p.g),toolTip:(tip+' · 팔 때 1돈 '+won(p.s)).slice(0,100),menu}).catch(()=>{trayOn=false});
+}
+function drawIcon(n,round){
+  const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),k=n/256;
+  x.fillStyle=round?'rgba(0,0,0,0)':'#1c1910';x.fillRect(0,0,n,n);
+  if(!round){x.fillStyle='#d9a922';x.beginPath();x.roundRect(16*k,16*k,224*k,224*k,48*k);x.fill()}
+  x.save();x.translate(n/2,n/2+(round?0:10*k));const s=round?1.6:1;x.scale(s,s);
+  const g=x.createLinearGradient(0,-40*k,0,40*k);g.addColorStop(0,'#fbe7a1');g.addColorStop(1,'#b8860b');
+  x.fillStyle=round?g:'#fbe7a1';x.strokeStyle='#5a4006';x.lineWidth=6*k;x.lineJoin='round';
+  x.beginPath();x.moveTo(-60*k,-30*k);x.lineTo(60*k,-30*k);x.lineTo(80*k,30*k);x.lineTo(-80*k,30*k);x.closePath();x.fill();x.stroke();
+  x.fillStyle=round?'#f6d262':'#e9c25a';x.beginPath();x.moveTo(-46*k,-30*k);x.lineTo(46*k,-30*k);x.lineTo(38*k,-50*k);x.lineTo(-38*k,-50*k);x.closePath();x.fill();x.stroke();
+  x.restore();return c.toDataURL('image/png');
+}
+async function setMode(m){
+  mode=m;try{localStorage.setItem('goldbook.mode',m)}catch(e){}
+  try{
+    if(m==='mini'){const st=await dk.permissions.request(['overlay']);if(st.overlay!=='granted'){mode='full';try{localStorage.setItem('goldbook.mode','full')}catch(e){}return toast('위젯 모드는 “떠 있는 창” 권한이 있어야 해요')}}
+    const r=await dk.window.setOptions(m==='mini'?MINI:FULL);
+    if(!r.reloading){document.body.classList.toggle('mini',m==='mini');trayKey='';render()}
+  }catch(e){toast('창 모양을 바꾸지 못했어요: '+e.message)}
+}
+async function pollPrice(){
+  try{const os=await dk.os.platform();const cmd=(os==='win32'?'curl.exe':'curl')+' -s -m 20 "'+PRICE_URL+'?t='+Date.now()+'"';
+    const r=await dk.childProcess.exec(cmd,{timeout:30000});if(apply(JSON.parse(r.stdout),'네이버 증권 (GitHub 경유)'))render()}catch(e){}
+}
+function dkButtons(){
+  const bar=$('dkBar');bar.hidden=false;bar.innerHTML='';
+  const add=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;bar.appendChild(b);return b};
+  add('위젯 모드로 띄우기 (항상 위)',()=>setMode('mini'));
+  dk.permissions.state('menu-bar').then(st=>{if(st!=='granted')add('작업 표시줄에 시세 표시',async()=>{const r=await dk.permissions.request(['menu-bar']).catch(()=>({}));if(r['menu-bar']==='granted'){trayOn=true;trayKey='';render();dkButtons()}else toast('트레이 표시 권한이 없어요')})}).catch(()=>{});
+  dk.permissions.state('full-access').then(st=>{if(st==='granted')return;if(st==='unavailable')return;
+    add('1시간마다 최신 시세 받기',async()=>{const r=await dk.permissions.request(['full-access']).catch(()=>({}));if(r['full-access']==='granted'){startPoll();dkButtons();toast('이제 30분마다 GitHub에서 시세를 받아요')}else toast('권한이 없어 하루 2번 갱신되는 시세를 써요')})}).catch(()=>{});
+}
+let pollT=null;function startPoll(){if(pollT)return;pollPrice();pollT=setInterval(pollPrice,30*60e3)}
+$('mFull').onclick=()=>setMode('full');
+(async()=>{try{
+  if(!window.claude||!claude.use)return;
+  dk=await claude.use('desktop');if(!dk)return;
+  if(dk.window){ /* 설치된 앱 창 안 */
+    if(mode==='mini')document.body.classList.add('mini');
+    dk.app.dock.setIcon(drawIcon(256,false)).catch(()=>{});
+    dk.window.setOptions(mode==='mini'?MINI:FULL).catch(()=>{if(mode==='mini'){mode='full';document.body.classList.remove('mini')}});
+    dkButtons();
+    if(await dk.permissions.state('menu-bar').catch(()=>'')==='granted'){trayOn=true;trayKey='';render()}
+    if(await dk.permissions.state('full-access').catch(()=>'')==='granted')startPoll();
+  }else if(dk.install){ /* 브라우저/Claude 안: 설치 버튼 */
+    const st=await dk.install.state();if(st!=='available'&&!(st==='installed'&&dk.install.open))return;
+    const bar=$('dkBar');bar.hidden=false;const b=document.createElement('button');b.type='button';
+    b.textContent=st==='installed'?'PC 앱 열기':'PC 앱으로 설치 (바탕화면 위젯)';
+    b.onclick=()=>dk.install[st==='installed'?'open':'request']().catch(()=>{});bar.appendChild(b);
+  }
+}catch(e){}})();
 
 /* ---- start ---- */
 $('fD').value=today();chips();fillSet();render();loadLive();
